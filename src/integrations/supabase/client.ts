@@ -6,18 +6,6 @@ import type { Database } from './types';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://zxbydjiptihzsxucvynp.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_OfJIxmZ_jiVGS4boYvt2Gg_BMRxUkKc';
 
-console.log("Supabase config:", {
-  URL: SUPABASE_URL,
-  hasKey: !!SUPABASE_PUBLISHABLE_KEY && SUPABASE_PUBLISHABLE_KEY !== 'placeholder-key',
-  keyLength: SUPABASE_PUBLISHABLE_KEY?.length,
-  isProduction: import.meta.env.PROD,
-  envVars: {
-    url: !!import.meta.env.VITE_SUPABASE_URL,
-    key: !!import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    anonKey: !!import.meta.env.VITE_SUPABASE_ANON_KEY
-  }
-});
-
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 

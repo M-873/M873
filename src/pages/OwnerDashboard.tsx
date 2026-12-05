@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/integrations/supabase/types';
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,12 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { ArrowLeft, Plus, Pencil, Trash2, Users, LayoutGrid, LogOut, Shield, Database as DatabaseIcon, Search } from "lucide-react";
 import { toast } from "sonner";
 import Logo from "@/components/Logo";
 import { DatasetParser, QAData } from "@/utils/datasetParser";
-import { getAvailableFeaturesColumns } from "@/utils/featuresSchemaUtils";
 
 interface Feature {
   id: string;
@@ -54,7 +51,6 @@ const OwnerDashboard = () => {
   const [featureStatus, setFeatureStatus] = useState<"active" | "upcoming">("upcoming");
   const [editingFeature, setEditingFeature] = useState<Feature | null>(null);
   const [isFeatureDialogOpen, setIsFeatureDialogOpen] = useState(false);
-  const [availableColumns, setAvailableColumns] = useState<string[]>(['id', 'title', 'description', 'status', 'sort_order', 'created_at']);
 
   // Dataset management state
   const [datasetParser, setDatasetParser] = useState<DatasetParser | null>(null);
@@ -70,72 +66,13 @@ const OwnerDashboard = () => {
     }
   }, [loading, isOwner, navigate]);
 
-  useEffect(() => {
-    if (isOwner) {
-      fetchData();
-      loadDataset();
-    }
-  }, [isOwner]);
-
   // Use the same supabase client to maintain session consistency
   const ownerSupabase = supabase;
 
-  // Initialize component
-  useEffect(() => {
-    // Component initialization - debug logs removed
-  }, []);
-
-  // Test database connection
-  const testDatabaseConnection = async () => {
-    try {
-      // Test database connection - debug logs removed
-      const { data: featuresData, error: featuresError } = await ownerSupabase
-        .from("features")
-        .select("*")
-        .limit(1);
-
-      // Test table schema
-      const { data: schemaData, error: schemaError } = await ownerSupabase
-        .from("features")
-        .select("id, title, description, status, sort_order, created_at")
-        .limit(0);
-
-      // Test user session
-      const { data: sessionData, error: sessionError } = await ownerSupabase.auth.getSession();
-
-      // Test RLS policies by trying a simple insert with only basic fields
-      const testData = {
-        title: "TEST_FEATURE_" + Date.now(),
-        description: "Test description",
-        status: 'active',
-        sort_order: 999
-      };
-
-      const { data: insertData, error: insertError } = await ownerSupabase
-        .from("features")
-        .insert(testData)
-        .select()
-        .single();
-
-      // If insert succeeded, delete the test data
-      if (insertData?.id) {
-        const { error: deleteError } = await ownerSupabase
-          .from("features")
-          .delete()
-          .eq("id", insertData.id);
-      }
-
-    } catch (error) {
-      console.error("Database connection test failed:", error);
-    }
-    // Database connection test completed
-  };
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setIsLoadingData(true);
     try {
-      // Build select query with all available columns including link
-      let selectQuery = "id, title, description, status, sort_order, link, created_at";
+      const selectQuery = "id, title, description, status, sort_order, link, created_at";
 
       const { data: featuresData, error: featuresError } = await ownerSupabase
         .from("features")
@@ -147,18 +84,6 @@ const OwnerDashboard = () => {
         toast.error("Failed to load features");
       } else {
         setFeatures((featuresData as unknown as Feature[]) || []);
-
-        // Detect available columns from the first feature
-        if (featuresData && featuresData.length > 0) {
-          const firstFeature = featuresData[0];
-          const columns = Object.keys(firstFeature).filter(key =>
-            key !== 'id' && key !== 'created_at' && key !== 'updated_at'
-          );
-          setAvailableColumns(columns);
-          // Debug logs removed to prevent console clutter
-        } else {
-          setAvailableColumns(['title', 'description', 'status', 'sort_order']);
-        }
       }
 
       // Fetch profiles (all users)
@@ -182,9 +107,9 @@ const OwnerDashboard = () => {
     } finally {
       setIsLoadingData(false);
     }
-  };
+  }, [ownerSupabase]);
 
-  const loadDataset = async () => {
+  const loadDataset = useCallback(async () => {
     setIsDatasetLoading(true);
     try {
       const { loadDataset } = await import("@/utils/datasetParser");
@@ -198,7 +123,14 @@ const OwnerDashboard = () => {
     } finally {
       setIsDatasetLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isOwner) {
+      fetchData();
+      loadDataset();
+    }
+  }, [isOwner, fetchData, loadDataset]);
 
   const handleDatasetSearch = () => {
     if (!datasetParser || !datasetSearch.trim()) {
@@ -217,7 +149,13 @@ const OwnerDashboard = () => {
     }
 
     try {
-      const saveData: any = {
+      const saveData: {
+        title: string;
+        description: string | null;
+        status: string;
+        link: string | null;
+        sort_order?: number;
+      } = {
         title: featureTitle,
         description: featureDescription || null,
         status: featureStatus,
@@ -253,45 +191,30 @@ const OwnerDashboard = () => {
       setEditingFeature(null);
       setIsFeatureDialogOpen(false);
       fetchData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Feature save failed:", error);
-      const errorMessage = error.message || "Unknown error occurred";
+      const errObj = error as { code?: string; message?: string };
+      const errorMessage = errObj?.message || "Unknown error occurred";
 
-      if (error.code === '42501') {
+      if (errObj?.code === '42501') {
         toast.error("Permission denied. Ensure you are logged in as owner.");
-      } else if (error.code === 'PGRST102') {
+      } else if (errObj?.code === 'PGRST102') {
         toast.error("Database error. Please check if the 'features' table exists.");
       } else {
         toast.error(`Error: ${errorMessage}`);
       }
-    } finally {
-      // Cleanup completed
     }
   };
 
   const handleDeleteFeature = async (id: string) => {
-    // Delete feature handler
-
     if (!confirm("Are you sure you want to delete this feature?")) {
-      console.log("User cancelled deletion");
       return;
     }
 
-    console.log("=== DELETE FEATURE DEBUG ===");
-    console.log("Attempting to delete feature with ID:", id);
-    console.log("User:", user);
-    console.log("Is Owner:", isOwner);
-
     try {
-      const { error, data } = await ownerSupabase.from("features").delete().eq("id", id);
+      const { error } = await ownerSupabase.from("features").delete().eq("id", id);
 
       if (error) {
-        console.error("Delete error details:", {
-          code: error.code,
-          message: error.message,
-          details: error.details,
-          hint: error.hint
-        });
         throw error;
       }
 
@@ -299,18 +222,15 @@ const OwnerDashboard = () => {
       fetchData();
     } catch (error: unknown) {
       console.error("Delete feature error:", error);
-      if (error instanceof Error) {
-        if ('code' in error && error.code === '42501') {
-          toast.error("Permission denied. Please ensure you have owner privileges.");
-        } else if ('code' in error && error.code === 'PGRST204') {
-          toast.error("Database schema issue. Please contact support.");
-        } else if (error.message?.includes('row-level security')) {
-          toast.error("Access denied. Please log in as an owner.");
-        } else {
-          toast.error(error.message || "Failed to delete feature");
-        }
+      const errObj = error as { code?: string; message?: string };
+      if (errObj?.code === '42501') {
+        toast.error("Permission denied. Please ensure you have owner privileges.");
+      } else if (errObj?.code === 'PGRST204') {
+        toast.error("Database schema issue. Please contact support.");
+      } else if (errObj?.message?.includes('row-level security')) {
+        toast.error("Access denied. Please log in as an owner.");
       } else {
-        toast.error("Failed to delete feature");
+        toast.error(errObj?.message || "Failed to delete feature");
       }
     }
   };
@@ -397,9 +317,9 @@ const OwnerDashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5">
-      {/* Header */}
-      <header className="border-b border-border/50 bg-gradient-to-r from-navDark to-navBlue">
+    <div className="min-h-screen bg-background cyber-grid">
+      {/* HUD Header */}
+      <header className="border-b border-primary/20 bg-background/85 backdrop-blur-md">
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -407,30 +327,19 @@ const OwnerDashboard = () => {
                 variant="ghost"
                 size="icon"
                 onClick={() => navigate("/")}
-                className="hover:bg-white/10 text-white"
+                className="hover:bg-primary/10 text-foreground"
               >
                 <ArrowLeft className="w-4 h-4" />
               </Button>
               <Logo className="w-8 h-8" />
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-primary" />
-                <span className="text-lg font-bold text-white">Owner Dashboard</span>
+                <span className="text-lg font-display tracking-widest text-foreground">OWNER // CONSOLE</span>
               </div>
-              <div className="text-xs text-white/70">
-                Debug: User: {user ? '✓' : '✗'} | Owner: {isOwner ? '✓' : '✗'} | Loading: {loading ? '✓' : '✗'}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={testDatabaseConnection}
-                className="border-white/20 text-white hover:text-white hover:bg-white/10"
-              >
-                Test DB
-              </Button>
             </div>
-            <Button variant="outline" size="sm" onClick={handleSignOut} className="border-white/20 text-white hover:text-white hover:bg-white/10">
+            <Button variant="outline" size="sm" onClick={handleSignOut} className="border-primary/30 font-mono text-xs uppercase tracking-wider hover:bg-primary/10">
               <LogOut className="w-4 h-4 mr-2" />
-              Sign Out
+              TERMINATE
             </Button>
           </div>
         </div>
@@ -562,11 +471,11 @@ const OwnerDashboard = () => {
                           {feature.description || "-"}
                         </TableCell>
                         <TableCell className="text-muted-foreground max-w-xs truncate">
-                          {feature.link ? (
+                          {feature.link && /^https?:\/\//i.test(feature.link) ? (
                             <a href={feature.link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                               {feature.link.length > 30 ? feature.link.substring(0, 30) + "..." : feature.link}
                             </a>
-                          ) : "-"}
+                          ) : (feature.link || "-")}
                         </TableCell>
                         <TableCell>
                           <span className="inline-block px-2 py-1 rounded-full bg-primary/10 text-primary text-xs">

@@ -8,59 +8,59 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 265 4% 12.9%;
+    --background: 222 47% 5%;
+    --foreground: 210 40% 96%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 265 4% 12.9%;
+    --card: 222 38% 8%;
+    --card-foreground: 210 40% 96%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 265 4% 12.9%;
+    --popover: 222 42% 7%;
+    --popover-foreground: 210 40% 96%;
 
-    --primary: 266 4% 20.8%;
-    --primary-foreground: 248 0.3% 98.4%;
+    --primary: 188 95% 50%;
+    --primary-foreground: 222 47% 6%;
 
-    --secondary: 248 0.7% 96.8%;
-    --secondary-foreground: 266 4% 20.8%;
+    --secondary: 217 32% 14%;
+    --secondary-foreground: 210 40% 96%;
 
-    --muted: 248 0.7% 96.8%;
-    --muted-foreground: 257 4.6% 55.4%;
+    --muted: 217 32% 13%;
+    --muted-foreground: 215 20% 65%;
 
-    --accent: 248 0.7% 96.8%;
-    --accent-foreground: 266 4% 20.8%;
+    --accent: 199 89% 48%;
+    --accent-foreground: 222 47% 6%;
 
-    --destructive: 27 24.5% 57.7%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
 
-    --border: 256 1.3% 92.9%;
-    --input: 256 1.3% 92.9%;
-    --ring: 257 4% 70.4%;
+    --border: 217 32% 18%;
+    --input: 217 32% 16%;
+    --ring: 188 95% 50%;
 
     --radius: 0.375rem;
     
     /* Custom gradient backgrounds */
-    --gradient-subtle: linear-gradient(135deg, hsl(180 20% 97%) 0%, hsl(168 30% 95%) 100%);
-    --gradient-primary: linear-gradient(135deg, hsl(168 75% 38%) 0%, hsl(168 75% 45%) 100%);
-    --gradient-dark: linear-gradient(135deg, hsl(220 20% 8%) 0%, hsl(220 50% 15%) 100%);
+    --gradient-subtle: linear-gradient(135deg, hsl(222 47% 5%) 0%, hsl(220 40% 9%) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(188 95% 50%) 0%, hsl(199 89% 48%) 100%);
+    --gradient-dark: linear-gradient(135deg, hsl(222 47% 4%) 0%, hsl(220 45% 10%) 100%);
     
-    --nav-dark: 220 20% 8%;
-    --nav-blue: 220 50% 15%;
+    --nav-dark: 222 47% 5%;
+    --nav-blue: 220 42% 10%;
 
-    --sidebar-background: 0 0% 98%;
+    --sidebar-background: 222 45% 6%;
 
-    --sidebar-foreground: 265 4% 12.9%;
+    --sidebar-foreground: 210 40% 94%;
 
-    --sidebar-primary: 266 4% 20.8%;
+    --sidebar-primary: 188 95% 50%;
 
-    --sidebar-primary-foreground: 248 0.3% 98.4%;
+    --sidebar-primary-foreground: 222 47% 6%;
 
-    --sidebar-accent: 248 0.7% 96.8%;
+    --sidebar-accent: 217 32% 14%;
 
-    --sidebar-accent-foreground: 266 4% 20.8%;
+    --sidebar-accent-foreground: 210 40% 96%;
 
-    --sidebar-border: 256 1.3% 92.9%;
+    --sidebar-border: 217 32% 16%;
 
-    --sidebar-ring: 257 4% 70.4%;
+    --sidebar-ring: 188 95% 50%;
 
     --chart-1: 41 22.2% 64.6%;
 
@@ -160,63 +160,225 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/25 selection:text-primary;
+  }
+
+  h1, h2, h3, .font-robotic {
+    @apply font-display tracking-[0.08em];
+  }
+}
+
+/* Nothing-OS style Dot-Matrix & HUD utilities */
+.cyber-grid {
+  background-image: radial-gradient(circle, hsl(188 95% 50% / 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.hud-card {
+  @apply bg-card/80 backdrop-blur-md border border-primary/20 shadow-[0_0_24px_-8px_hsl(188_95%_50%/0.22)];
+}
+
+.hud-card-hover {
+  @apply transition-all duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_0_28px_-6px_hsl(188_95%_50%/0.35)];
+}
+
+@keyframes hud-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes hud-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.35;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+
+@keyframes hud-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 18px hsl(188 95% 50% / 0.28);
+  }
+  50% {
+    box-shadow: 0 0 32px hsl(188 95% 50% / 0.55);
+  }
+}
+
+@keyframes dot-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes robot-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes robot-patrol {
+  0% {
+    transform: translateX(0px);
+  }
+  45% {
+    transform: translateX(-180px);
+  }
+  50% {
+    transform: translateX(-180px);
+  }
+  95% {
+    transform: translateX(0px);
+  }
+  100% {
+    transform: translateX(0px);
+  }
+}
+
+@keyframes robot-leg-l {
+  0%, 100% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes robot-leg-r {
+  0%, 100% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-16deg);
+  }
+}
+
+.animate-hud-enter {
+  animation: hud-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hud-scan {
+  animation: hud-scan 7s linear infinite;
+}
+
+.animate-hud-glow {
+  animation: hud-glow-pulse 2.8s ease-in-out infinite;
+}
+
+.animate-dot-blink {
+  animation: dot-blink 1s step-end infinite;
+}
+
+.animate-robot-float {
+  animation: robot-float 1.4s ease-in-out infinite;
+}
+
+.animate-robot-patrol {
+  animation: robot-patrol 10s ease-in-out infinite;
+}
+
+.animate-robot-patrol:hover {
+  animation-play-state: paused;
+}
+
+.animate-robot-leg-l {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: robot-leg-l 0.45s ease-in-out infinite;
+}
+
+.animate-robot-leg-r {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: robot-leg-r 0.45s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hud-enter,
+  .animate-hud-scan,
+  .animate-hud-glow,
+  .animate-dot-blink,
+  .animate-robot-float,
+  .animate-robot-patrol,
+  .animate-robot-leg-l,
+  .animate-robot-leg-r {
+    animation: none !important;
   }
 }
 
 @keyframes logo-flash {
-  0%, 90%, 100% {
-    filter: brightness(1);
+  0%, 80%, 100% {
+    filter: brightness(1) drop-shadow(0 0 6px hsl(188 95% 50% / 0.35));
   }
-  95% {
-    filter: brightness(1.5);
+  90% {
+    filter: brightness(1.25) drop-shadow(0 0 14px hsl(188 95% 50% / 0.85));
   }
 }
 
 .animate-logo-flash {
-  animation: logo-flash 2s ease-in-out infinite;
+  animation: logo-flash 2.6s ease-in-out infinite;
 }
 
 @keyframes glow-pulse {
   0%, 100% {
-    text-shadow: 0 0 10px hsl(266 100% 70% / 0.8),
-                 0 0 20px hsl(266 100% 60% / 0.6),
-                 0 0 30px hsl(266 100% 50% / 0.4),
-                 0 0 40px hsl(266 100% 50% / 0.2);
+    text-shadow: 0 0 10px hsl(188 95% 50% / 0.8),
+                 0 0 20px hsl(188 95% 50% / 0.5),
+                 0 0 30px hsl(199 89% 48% / 0.35);
   }
   50% {
-    text-shadow: 0 0 15px hsl(266 100% 70% / 1),
-                 0 0 30px hsl(266 100% 60% / 0.8),
-                 0 0 45px hsl(266 100% 50% / 0.6),
-                 0 0 60px hsl(266 100% 50% / 0.4);
+    text-shadow: 0 0 16px hsl(188 95% 50% / 1),
+                 0 0 30px hsl(188 95% 50% / 0.75),
+                 0 0 45px hsl(199 89% 48% / 0.5);
   }
 }
 
 .glow-text {
   animation: glow-pulse 2s ease-in-out infinite;
-  color: hsl(266 80% 70%);
+  color: hsl(188 95% 55%);
 }
 
 @keyframes logo-color-cycle-1 {
-  0% { stop-color: #ff3b30; }
-  33% { stop-color: #ffcc00; }
-  66% { stop-color: #34c759; }
-  100% { stop-color: #ff3b30; }
+  0% { stop-color: hsl(188, 95%, 50%); }
+  33% { stop-color: hsl(199, 89%, 58%); }
+  66% { stop-color: hsl(210, 40%, 96%); }
+  100% { stop-color: hsl(188, 95%, 50%); }
 }
 
 @keyframes logo-color-cycle-2 {
-  0% { stop-color: #34c759; }
-  33% { stop-color: #ff3b30; }
-  66% { stop-color: #ffcc00; }
-  100% { stop-color: #34c759; }
+  0% { stop-color: hsl(210, 40%, 96%); }
+  33% { stop-color: hsl(188, 95%, 50%); }
+  66% { stop-color: hsl(199, 89%, 58%); }
+  100% { stop-color: hsl(210, 40%, 96%); }
 }
 
 .logo-color-cycle .logo-stop-1 {
-  animation: logo-color-cycle-1 4s linear infinite;
+  animation: logo-color-cycle-1 4s ease-in-out infinite;
   stop-opacity: 1;
 }
 
 .logo-color-cycle .logo-stop-2 {
-  animation: logo-color-cycle-2 4s linear infinite;
+  animation: logo-color-cycle-2 4s ease-in-out infinite;
   stop-opacity: 1;
 }

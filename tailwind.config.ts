@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
@@ -96,8 +97,12 @@ export default {
   			xl: 'var(--shadow-xl)',
   			'2xl': 'var(--shadow-2xl)'
   		},
-  		fontFamily: {}
+  		fontFamily: {
+  			display: ['DotGothic16', 'JetBrains Mono', 'monospace'],
+  			sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+  			mono: ['JetBrains Mono', 'monospace']
+  		}
   	}
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;

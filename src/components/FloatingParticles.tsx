@@ -173,13 +173,13 @@ const FloatingParticles = () => {
       {particles.map((particle) => (
         <div
           key={particle.id}
-          className="absolute rounded-full bg-foreground"
+          className="absolute rounded-full bg-primary/45 shadow-[0_0_8px_hsl(188_95%_50%/0.45)]"
           style={{
             left: particle.x,
             top: particle.y,
             width: particle.size,
             height: particle.size,
-            opacity: 0.7,
+            opacity: 0.45,
             transform: "translate(-50%, -50%)",
           }}
         />

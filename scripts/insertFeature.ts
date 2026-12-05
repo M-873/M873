@@ -1,18 +1,24 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'https://zxbydjiptihzsxucvynp.supabase.co';
-const supabaseKey = 'sb_publishable_OfJIxmZ_jiVGS4boYvt2Gg_BMRxUkKc';
+const supabaseUrl = process.env.VITE_SUPABASE_URL;
+const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const ownerEmail = process.env.OWNER_EMAIL;
+const ownerPassword = process.env.OWNER_PASSWORD;
+
+if (!supabaseUrl || !supabaseKey || !ownerEmail || !ownerPassword) {
+    console.error("Missing required env vars: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, OWNER_EMAIL, OWNER_PASSWORD");
+    process.exit(1);
+}
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 async function insertFeature() {
     console.log("Logging in...");
 
-    // Attempt login with password
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: 'mahfuzulislam873@gmail.com',
-        password: 'mahfugul873'
+        email: ownerEmail,
+        password: ownerPassword
     });
 
     if (authError) {

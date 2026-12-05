@@ -62,31 +62,9 @@ export const suppressGitHubStatsError = () => {
     originalError.apply(console, args);
   };
 
-  // Method 3: Add CORS headers for GitHub domains
+  // Method 3: Pass through XHR open without breaking readyState
   const originalXHROpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(method, url, ...args) {
-    try {
-      // Skip suppression in development mode
-      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        return originalXHROpen.apply(this, [method, url, ...args]);
-      }
-      if (url && typeof url === 'string' && url.includes('api.github.com/_private/browser/stats')) {
-        console.log('🛡️ GitHub stats XHR request intercepted');
-        // Mock the response
-        setTimeout(() => {
-          if (this.readyState === 1) { // OPENED
-            Object.defineProperty(this, 'status', { value: 200 });
-            Object.defineProperty(this, 'responseText', { value: '{}' });
-            Object.defineProperty(this, 'readyState', { value: 4 }); // DONE
-            if (this.onreadystatechange) this.onreadystatechange();
-            if (this.onload) this.onload();
-          }
-        }, 0);
-        return;
-      }
-    } catch (error) {
-      console.error('Error in XHR interceptor:', error);
-    }
     return originalXHROpen.apply(this, [method, url, ...args]);
   };
 

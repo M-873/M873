@@ -33,24 +33,25 @@ const Profile = () => {
       if (error) throw error;
       toast.success("Logged out successfully");
       navigate("/");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to log out");
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to log out";
+      toast.error(message);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5 flex items-center justify-center p-6">
-      <Card className="max-w-md w-full">
+    <div className="min-h-screen bg-background cyber-grid flex items-center justify-center p-6">
+      <Card className="max-w-md w-full hud-card border-primary/30">
         <CardContent className="p-8 space-y-6">
           <div className="flex justify-center">
-            <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
+            <div className="w-24 h-24 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center">
               <UserIcon className="w-12 h-12 text-primary" />
             </div>
           </div>
 
           <div className="text-center space-y-2">
-            <h1 className="text-2xl font-bold text-primary">User Profile</h1>
-            <p className="text-sm text-muted-foreground">Your account information</p>
+            <h1 className="text-2xl font-display text-foreground">USER // PROFILE</h1>
+            <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">OPERATOR TELEMETRY</p>
           </div>
 
           <div className="space-y-4">

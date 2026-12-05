@@ -1,10 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { MessageCircle, X, Send } from 'lucide-react';
+import { MessageCircle, X, Send, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { DatasetParser } from '@/utils/datasetParser';
-import { AIService, AIResponse } from '@/utils/aiService';
+import { AIService } from '@/utils/aiService';
+import {
+  getSpeechRecognitionCtor,
+  speakText,
+  stopSpeaking,
+  SpeechRecognitionInstance,
+  VoiceLang,
+} from '@/utils/voiceAssistant';
 
 interface Message {
   id: string;
@@ -13,8 +21,60 @@ interface Message {
   timestamp: Date;
 }
 
+const ROBOT_PROMPT = "What do you want? Ask me anything!";
+
+const MiniRobotIcon = ({ facingLeft }: { facingLeft: boolean }) => (
+  <svg
+    viewBox="0 0 80 96"
+    className={`w-20 h-24 drop-shadow-[0_0_14px_rgba(0,229,255,0.55)] transition-transform duration-300 ${
+      facingLeft ? "-scale-x-100" : "scale-x-100"
+    }`}
+    aria-hidden="true"
+  >
+    {/* Antenna */}
+    <line x1="40" y1="6" x2="40" y2="16" stroke="#00e5ff" strokeWidth="3" strokeLinecap="round" />
+    <circle cx="40" cy="5" r="4" fill="#00e5ff" className="animate-pulse" />
+    {/* Ears */}
+    <rect x="11" y="29" width="6" height="14" rx="3" fill="#0ea5e9" />
+    <rect x="63" y="29" width="6" height="14" rx="3" fill="#0ea5e9" />
+    {/* Head */}
+    <rect x="17" y="16" width="46" height="36" rx="12" fill="#0b1220" stroke="#00e5ff" strokeWidth="2.4" />
+    {/* Visor */}
+    <rect x="23" y="23" width="34" height="17" rx="6" fill="#070b12" stroke="#00e5ff" strokeOpacity="0.5" strokeWidth="1.4" />
+    {/* Glowing Eyes */}
+    <circle cx="32" cy="31.5" r="3.6" fill="#00e5ff" />
+    <circle cx="48" cy="31.5" r="3.6" fill="#00e5ff" />
+    {/* Smile LED */}
+    <path d="M33 45 Q40 49 47 45" fill="none" stroke="#00e5ff" strokeWidth="2.2" strokeLinecap="round" />
+    {/* Arms */}
+    <rect x="11" y="55" width="7" height="17" rx="3.5" fill="#0ea5e9" className="animate-robot-leg-r" />
+    <rect x="62" y="55" width="7" height="17" rx="3.5" fill="#0ea5e9" className="animate-robot-leg-l" />
+    {/* Torso */}
+    <rect x="21" y="53" width="38" height="20" rx="6" fill="#0b1220" stroke="#00e5ff" strokeWidth="2.2" />
+    <circle cx="40" cy="63" r="3" fill="#10b981" className="animate-pulse" />
+    {/* Animated Walking Legs */}
+    <rect x="28" y="73" width="7" height="16" rx="3.5" fill="#00e5ff" className="animate-robot-leg-l" />
+    <rect x="45" y="73" width="7" height="16" rx="3.5" fill="#00e5ff" className="animate-robot-leg-r" />
+  </svg>
+);
+
 const ChatBot = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [showBubble, setShowBubble] = useState(true);
+  const [typedText, setTypedText] = useState("");
+  const [isHovered, setIsHovered] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceLang, setVoiceLang] = useState<VoiceLang>('en-US');
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const initialPos = {
+    x: typeof window !== "undefined" ? Math.max(24, window.innerWidth - 280) : 300,
+    y: typeof window !== "undefined" ? Math.max(96, window.innerHeight - 180) : 300,
+  };
+  const [pos, setPos] = useState(initialPos);
+  const posRef = useRef(initialPos);
+  const [facingLeft, setFacingLeft] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -106,12 +166,13 @@ You can reach out through the contact information provided on the website or use
     });
   };
 
-  const handleSendMessage = async () => {
-    if (!inputValue.trim() || !aiServiceRef.current) return;
+  const submitMessage = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || !aiServiceRef.current) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
-      content: inputValue.trim(),
+      content: trimmed,
       isUser: true,
       timestamp: new Date()
     };
@@ -121,20 +182,36 @@ You can reach out through the contact information provided on the website or use
     setIsLoading(true);
 
     try {
-      const response = await aiServiceRef.current.generateResponse(inputValue.trim());
+      const response = await aiServiceRef.current.generateResponse(trimmed);
 
       if (!response) {
         throw new Error('No response received from AI service');
       }
 
+      const botText = response.content || "I'm sorry, I couldn't generate a response.";
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
-        content: response.content || "I'm sorry, I couldn't generate a response.",
+        content: botText,
         isUser: false,
         timestamp: new Date()
       };
 
       setMessages(prev => [...prev, botMessage]);
+
+      if (voiceEnabled) {
+        speakText(botText, response.language);
+      }
+
+      if (response.action) {
+        if (response.action.type === 'navigate') {
+          setTimeout(() => {
+            setIsOpen(false);
+            navigate(response.action!.target);
+          }, 650);
+        } else if (response.action.type === 'external' && /^https?:\/\//i.test(response.action.target)) {
+          window.open(response.action.target, '_blank', 'noopener,noreferrer');
+        }
+      }
     } catch (error) {
       console.error('Error generating response:', error);
       const errorMessage: Message = {
@@ -149,6 +226,58 @@ You can reach out through the contact information provided on the website or use
     }
   };
 
+  const handleSendMessage = async () => {
+    await submitMessage(inputValue);
+  };
+
+  const toggleVoiceListening = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const RecognitionCtor = getSpeechRecognitionCtor();
+    if (!RecognitionCtor) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: Date.now().toString(),
+          content: "Voice recognition is not supported in this browser. Please use Chrome or Edge.",
+          isUser: false,
+          timestamp: new Date(),
+        },
+      ]);
+      return;
+    }
+
+    stopSpeaking();
+    const recognition = new RecognitionCtor();
+    recognition.lang = voiceLang;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript;
+      if (transcript) {
+        void submitMessage(transcript);
+      }
+    };
+
+    recognition.onerror = () => {
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    recognition.start();
+  };
+
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -156,24 +285,186 @@ You can reach out through the contact information provided on the website or use
     }
   };
 
+  useEffect(() => {
+    if (isOpen || !showBubble) return;
+
+    let index = 0;
+    let timer: number | undefined;
+    let cancelled = false;
+    setTypedText("");
+
+    const step = () => {
+      if (cancelled) return;
+      index += 1;
+      setTypedText(ROBOT_PROMPT.slice(0, index));
+
+      if (index < ROBOT_PROMPT.length) {
+        timer = window.setTimeout(step, 55);
+      } else {
+        timer = window.setTimeout(() => {
+          if (cancelled) return;
+          index = 0;
+          setTypedText("");
+          timer = window.setTimeout(step, 300);
+        }, 3500);
+      }
+    };
+
+    timer = window.setTimeout(step, 200);
+
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [isOpen, showBubble]);
+
+  useEffect(() => {
+    if (isOpen || isHovered) return;
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    const pickTarget = () => {
+      const maxX = Math.max(40, window.innerWidth - 270);
+      const maxY = Math.max(120, window.innerHeight - 170);
+      return {
+        x: 24 + Math.random() * (maxX - 24),
+        y: 96 + Math.random() * (maxY - 96),
+      };
+    };
+
+    let target = pickTarget();
+    let frameId = 0;
+    const speed = 1.15;
+
+    const move = () => {
+      const prev = posRef.current;
+      const dx = target.x - prev.x;
+      const dy = target.y - prev.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 8) {
+        target = pickTarget();
+      } else {
+        if (Math.abs(dx) > 0.25) {
+          setFacingLeft(dx < 0);
+        }
+        const next = {
+          x: prev.x + (dx / dist) * speed,
+          y: prev.y + (dy / dist) * speed,
+        };
+        posRef.current = next;
+        setPos(next);
+      }
+
+      frameId = requestAnimationFrame(move);
+    };
+
+    frameId = requestAnimationFrame(move);
+    return () => cancelAnimationFrame(frameId);
+  }, [isOpen, isHovered]);
+
   return (
     <>
-      {/* Floating Chat Button */}
-      <Button
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 rounded-full w-14 h-14 shadow-lg z-50 bg-primary hover:bg-primary/90"
-        size="icon"
+      {/* Free-roaming Boxless Mini Robot Assistant + Speech Bubble */}
+      <div
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        style={{
+          left: `${pos.x}px`,
+          top: `${pos.y}px`,
+        }}
+        className="fixed z-50 flex flex-col items-center gap-1.5 select-none"
       >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
-      </Button>
+        {!isOpen && showBubble && (
+          <div className="relative flex items-center gap-2 min-w-[235px] max-w-[250px] px-3.5 py-2.5 rounded-xl hud-card border-primary/50 animate-hud-enter shadow-[0_0_20px_hsl(188_95%_50%/0.25)]">
+            <button
+              type="button"
+              onClick={() => setIsOpen(true)}
+              className="text-left text-xs font-mono leading-snug text-foreground hover:text-primary transition-colors flex-1"
+            >
+              <span className="block text-[10px] text-primary tracking-widest uppercase mb-0.5">
+                M873 // MINI_BOT
+              </span>
+              <span>
+                {typedText}
+                <span className="text-primary animate-dot-blink">_</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowBubble(false)}
+              aria-label="Hide robot message"
+              className="text-muted-foreground hover:text-foreground p-0.5 self-start"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
 
-      {/* Chat Window */}
-      {isOpen && (
-        <Card className="fixed bottom-24 right-6 w-80 h-96 shadow-xl z-50 flex flex-col overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b flex-shrink-0">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <MessageCircle className="w-4 h-4" />
-              M873 Assistant
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? "Close M873 Assistant" : "Open M873 Assistant"}
+          className="bg-transparent border-0 p-0 cursor-pointer focus:outline-none animate-robot-float transition-transform duration-200 hover:scale-110"
+        >
+          <MiniRobotIcon facingLeft={facingLeft} />
+        </button>
+      </div>
+
+      {/* Chat Window anchored near the robot's current position */}
+      {isOpen && (() => {
+        const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
+        const vh = typeof window !== "undefined" ? window.innerHeight : 768;
+        const chatLeft = Math.min(Math.max(16, pos.x - 120), Math.max(16, vw - 336));
+        const openAbove = pos.y > vh / 2;
+        const rawTop = openAbove ? pos.y - 396 : pos.y + 10;
+        const chatTop = Math.min(Math.max(80, rawTop), Math.max(80, vh - 404));
+
+        return (
+          <Card
+            style={{ left: `${chatLeft}px`, top: `${chatTop}px` }}
+            className="fixed w-80 h-96 z-50 flex flex-col overflow-hidden hud-card border-primary/40 animate-hud-enter"
+          >
+          <CardHeader className="py-3 px-4 border-b border-primary/20 bg-secondary/40 flex-shrink-0">
+            <CardTitle className="text-xs font-mono tracking-widest uppercase text-primary flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <MessageCircle className="w-4 h-4" />
+                M873 // NEURAL_BOT
+              </span>
+              <span className="flex items-center gap-1.5 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setVoiceLang(prev => (prev === 'en-US' ? 'bn-BD' : 'en-US'))}
+                  title="Switch voice recognition language (English / Bangla)"
+                  className="px-1.5 py-0.5 rounded border border-primary/40 text-primary hover:bg-primary/15"
+                >
+                  {voiceLang === 'en-US' ? 'EN' : 'বাংলা'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !voiceEnabled;
+                    setVoiceEnabled(next);
+                    if (!next) stopSpeaking();
+                  }}
+                  aria-label={voiceEnabled ? "Mute voice replies" : "Enable voice replies"}
+                  className="text-primary hover:text-foreground p-0.5"
+                >
+                  {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-muted-foreground" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setIsOpen(false);
+                  }}
+                  aria-label="Close chat"
+                  className="text-muted-foreground hover:text-foreground p-0.5"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
             </CardTitle>
           </CardHeader>
 
@@ -204,8 +495,11 @@ You can reach out through the contact information provided on the website or use
               ))}
               {isLoading && (
                 <div className="flex justify-start">
-                  <div className="bg-muted text-muted-foreground rounded-lg px-3 py-2 text-sm">
-                    Thinking...
+                  <div className="bg-muted text-primary rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
+                    <span className="ml-1">PROCESSING</span>
                   </div>
                 </div>
               )}
@@ -218,11 +512,22 @@ You can reach out through the contact information provided on the website or use
                 <Input
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Ask about M873..."
-                  className="flex-1 text-sm"
+                  onKeyDown={handleKeyPress}
+                  placeholder={isListening ? (voiceLang === 'bn-BD' ? "Listening (Bangla)..." : "Listening (English)...") : "Ask or speak to M873..."}
+                  className="flex-1 text-sm font-mono bg-background/60 border-primary/25 focus-visible:ring-primary"
                   disabled={isLoading}
                 />
+                <Button
+                  type="button"
+                  onClick={toggleVoiceListening}
+                  size="icon"
+                  variant={isListening ? "destructive" : "outline"}
+                  aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                  className={`w-8 h-8 border-primary/35 ${isListening ? "animate-pulse" : ""}`}
+                  disabled={isLoading}
+                >
+                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-primary" />}
+                </Button>
                 <Button
                   onClick={handleSendMessage}
                   size="icon"
@@ -235,7 +540,8 @@ You can reach out through the contact information provided on the website or use
             </div>
           </CardContent>
         </Card>
-      )}
+        );
+      })()}
     </>
   );
 };

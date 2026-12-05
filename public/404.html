@@ -18,9 +18,8 @@
       // to handle client-side routing correctly
       
       // Configuration for your specific repository
-      // pathSegmentsToKeep = 0 means: keep 0 path segments (for root access)
-      // This is correct for https://username.github.io/repository-name/
-      var pathSegmentsToKeep = 0;
+      // pathSegmentsToKeep = 1 for https://username.github.io/repository-name/
+      var pathSegmentsToKeep = 1;
       
       var l = window.location;
       
@@ -29,9 +28,7 @@
         l.replace(
           l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
           l.pathname.split('/').slice(0, 1 + pathSegmentsToKeep).join('/') + '/?/' +
-          l.pathname.slice(1).split('/').map(function (segment) {
-            return segment.replace(/&/g, '~and~');
-          }).join('/') +
+          l.pathname.slice(1).split('/').slice(pathSegmentsToKeep).join('/').replace(/&/g, '~and~') +
           (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
           l.hash
         );

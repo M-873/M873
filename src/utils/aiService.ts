@@ -1,20 +1,64 @@
 import { DatasetParser } from './datasetParser';
+import { fetchFeaturesSafe } from './featuresSafeFetch';
+import { soundEngine } from './soundEngine';
 
-// API Keys configuration - Use environment variables
-const API_KEYS = {
-  gemini: import.meta.env.VITE_GEMINI_API_KEY || '',
-  groq: import.meta.env.VITE_GROQ_API_KEY || '',
-  openRouter: import.meta.env.VITE_OPENROUTER_API_KEY || '',
-  hugging: import.meta.env.VITE_HUGGING_API_KEY || '',
-  deepInfra: import.meta.env.VITE_DEEPINFRA_API_KEY || ''
-};
+export interface AIAction {
+  type: 'navigate' | 'external' | 'audio';
+  target: string;
+  label: string;
+}
 
 export interface AIResponse {
   content: string;
   language: 'EN' | 'BN';
   confidence: number;
-  source: 'dataset' | 'ai';
+  source: 'dataset' | 'ai' | 'system';
+  action?: AIAction;
 }
+
+const INTERNAL_ROUTES: Array<{ keywords: string[]; path: string; label: string; description: string }> = [
+  {
+    keywords: ['dashboard', 'console', 'modules', 'module', 'features', 'feature', 'deshboard', 'deshbord'],
+    path: '/dashboard',
+    label: 'System Console (/dashboard)',
+    description: 'The main M873 System Console showing all active and upcoming AI modules from the live database.',
+  },
+  {
+    keywords: ['learn more', 'learnmore', 'specs', 'spec', 'about m873', 'documentation', 'docs', 'somporke', 'details', 'detail'],
+    path: '/learn-more',
+    label: 'System Specs (/learn-more)',
+    description: 'Documentation page explaining M873 Mission Protocol, Vision, and System Capabilities.',
+  },
+  {
+    keywords: ['owner login', 'owner dashboard', 'owner console', 'admin', 'malik', 'owner panel'],
+    path: '/owner/login',
+    label: 'Owner Console (/owner/login)',
+    description: 'Protected Owner authentication portal to access the Owner Dashboard for managing features, user roles, and datasets.',
+  },
+  {
+    keywords: ['profile', 'account', 'my profile', 'user profile'],
+    path: '/profile',
+    label: 'User Profile (/profile)',
+    description: 'Displays the signed-in operator account email, creation date, and sign-out controls.',
+  },
+  {
+    keywords: ['login', 'sign in', 'signin', 'auth', 'register', 'signup', 'sign up', 'log in'],
+    path: '/auth',
+    label: 'Authentication (/auth)',
+    description: 'User login and registration portal powered by Supabase Auth.',
+  },
+  {
+    keywords: ['home', 'landing', 'main page', 'start page', 'shuru'],
+    path: '/',
+    label: 'Home (/)',
+    description: 'M873 Autonomous AI Solutions landing page with hero HUD, MOD_01–MOD_03 cards, Operator Profile modal, and Mini Bot.',
+  },
+];
+
+const SYSTEM_FULL_OVERVIEW =
+  'M873 (AI_CORE // v2.6) is an Autonomous AI Solutions platform founded by Md. Mahfuzul Islam (EEE, Northern University Bangladesh, Dhaka). ' +
+  'System Pages: Home (/), System Console (/dashboard), System Specs (/learn-more), User Auth (/auth), User Profile (/profile), and Owner Console (/owner/login & /owner/dashboard). ' +
+  'UI & Tech: React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Supabase (Auth, Postgres, RLS), Nothing-OS dot-matrix typography (DotGothic16 + JetBrains Mono), blurred 101010 binary backdrop, Web Audio click SFX & ambient music, and free-roaming MINI_BOT.';
 
 export class AIService {
   private datasetParser: DatasetParser;
@@ -35,272 +79,403 @@ export class AIService {
   }
 
   private detectLanguage(text: string): 'EN' | 'BN' {
-    // Simple language detection based on Bengali characters
     const bengaliRegex = /[\u0980-\u09FF]/;
     return bengaliRegex.test(text) ? 'BN' : 'EN';
   }
 
-  private translateToBengali(text: string): string {
-    // Simple translation mapping for common terms
-    const translations: { [key: string]: string } = {
-      'hello': 'হ্যালো',
-      'hi': 'হাই',
-      'good morning': 'সুপ্রভাত',
-      'good afternoon': 'শুভ অপরাহ্ন',
-      'good evening': 'শুভ সন্ধ্যা',
-      'thank you': 'ধন্যবাদ',
-      'thanks': 'ধন্যবাদ',
-      'welcome': 'স্বাগতম',
-      'platform': 'প্ল্যাটফর্ম',
-      'website': 'ওয়েবসাইট',
-      'owner': 'মালিক',
-      'creator': 'নির্মাতা',
-      'features': 'বৈশিষ্ট্য',
-      'ai': 'এআই',
-      'artificial intelligence': 'কৃত্রিম বুদ্ধিমত্তা',
-      'simple': 'সহজ',
-      'solutions': 'সমাধান',
-      'help': 'সাহায্য',
-      'support': 'সহায়তা',
-      'questions': 'প্রশ্ন',
-      'answers': 'উত্তর',
-      'information': 'তথ্য',
-      'about': 'সম্পর্কে',
-      'contact': 'যোগাযোগ',
-      'university': 'বিশ্ববিদ্যালয়',
-      'engineering': 'প্রকৌশল',
-      'electrical': 'বৈদ্যুতিক',
-      'electronic': 'ইলেকট্রনিক',
-      'dhaka': 'ঢাকা',
-      'bangladesh': 'বাংলাদেশ',
-      'modern': 'আধুনিক',
-      'secure': 'নিরাপদ',
-      'future-ready': 'ভবিষ্যৎ-উপযোগী',
-      'learning': 'শেখা',
-      'training': 'প্রশিক্ষণ',
-      'tools': 'টুলস',
-      'free': 'ফ্রি',
-      'access': 'অ্যাক্সেস'
-    };
+  private async trySystemCommand(question: string, language: 'EN' | 'BN'): Promise<AIResponse | null> {
+    const lower = question.trim().toLowerCase();
 
-    let translated = text.toLowerCase();
-    for (const [english, bengali] of Object.entries(translations)) {
-      translated = translated.replace(new RegExp(english, 'g'), bengali);
+    // Audio / Sound commands (English + Avro/Banglish)
+    if (
+      /(mute|turn off|disable|stop|off|bondho|bondo|bandho|chup).*(sound|audio|music|sfx|gaan|gan|awaj|awaaz)/.test(lower) ||
+      /^(mute|sound off|audio off|music off|sound bondho|music bondho)$/.test(lower)
+    ) {
+      soundEngine.setEnabled(false);
+      return {
+        content: language === 'BN' ? 'সিস্টেম সাউন্ড ও মিউজিক বন্ধ করা হয়েছে।' : 'System audio & background music muted.',
+        language,
+        confidence: 1,
+        source: 'system',
+        action: { type: 'audio', target: 'off', label: 'Mute Audio' },
+      };
     }
-    return translated;
+
+    if (
+      /(unmute|turn on|enable|play|start|on|chalu|koro).*(sound|audio|music|sfx|gaan|gan|awaj|awaaz)/.test(lower) ||
+      /^(unmute|sound on|audio on|music on|sound chalu|music chalu)$/.test(lower)
+    ) {
+      soundEngine.setEnabled(true);
+      return {
+        content: language === 'BN' ? 'সিস্টেম সাউন্ড ও মিউজিক চালু করা হয়েছে।' : 'System audio & background music enabled.',
+        language,
+        confidence: 1,
+        source: 'system',
+        action: { type: 'audio', target: 'on', label: 'Enable Audio' },
+      };
+    }
+
+    // Check if user wants to open/launch/navigate (English + Avro/Banglish + Bengali)
+    const openMatch =
+      lower.match(/^(?:please\s+)?(?:open|launch|start|go to|navigate to|show|visit|khulo|kholo|dekhao|dekhau|chalao|jao|খোলো|খুলুন|দেখাও|যাও)\s+(.+)$/i) ||
+      lower.match(/^(.+?)\s+(?:open koro|open kor|khulo|kholo|dekhao|dekhau|chalao|e jao|te jao|খোলো|খুলো|দেখাও|চালু করো)$/i);
+
+    if (!openMatch) return null;
+
+    const targetRaw = openMatch[1].trim().replace(/[.!?]+$/, '');
+
+    // 1. Check live Supabase features/modules by title (strictly registered M873 modules)
+    try {
+      const { data: features } = await fetchFeaturesSafe();
+      if (features && features.length > 0) {
+        const matchedFeature = features.find((f) => {
+          const t = f.title.toLowerCase();
+          return t.includes(targetRaw) || targetRaw.includes(t);
+        });
+        if (matchedFeature) {
+          if (matchedFeature.link && /^https?:\/\//i.test(matchedFeature.link)) {
+            return {
+              content: `Opening M873 module "${matchedFeature.title}"...`,
+              language,
+              confidence: 1,
+              source: 'system',
+              action: { type: 'external', target: matchedFeature.link, label: matchedFeature.title },
+            };
+          }
+          return {
+            content: `Opening M873 module "${matchedFeature.title}"...`,
+            language,
+            confidence: 1,
+            source: 'system',
+            action: { type: 'navigate', target: `/upcoming/${matchedFeature.id}`, label: matchedFeature.title },
+          };
+        }
+      }
+    } catch {
+      // ignore lookup error and continue to internal routes
+    }
+
+    // 1.5 Check registered M873 live apps (AutoOD, Mess Meal Manager)
+    if (/(autood|auto od|auto-od|object detection)/.test(targetRaw)) {
+      return {
+        content: 'Opening M873 module "AutoOD"...',
+        language,
+        confidence: 1,
+        source: 'system',
+        action: { type: 'external', target: 'https://auto-od.vercel.app/', label: 'AutoOD' },
+      };
+    }
+
+    if (/(mess meal|hme2|hostel meal)/.test(targetRaw)) {
+      return {
+        content: 'Opening M873 module "Mess Meal Manager"...',
+        language,
+        confidence: 1,
+        source: 'system',
+        action: { type: 'external', target: 'https://hme2-6e382.web.app/', label: 'Mess Meal Manager' },
+      };
+    }
+
+    if (/(fa video|fa studio|video studio)/.test(targetRaw)) {
+      return {
+        content: 'Opening M873 module "FA Video Studio"...',
+        language,
+        confidence: 1,
+        source: 'system',
+        action: {
+          type: 'external',
+          target: 'https://huggingface.co/spaces/Mahfuzul873/fa-video-studio',
+          label: 'FA Video Studio',
+        },
+      };
+    }
+
+    // 2. Check internal M873 app routes
+    for (const route of INTERNAL_ROUTES) {
+      if (route.keywords.some((kw) => targetRaw.includes(kw))) {
+        return {
+          content: `Opening ${route.label}...`,
+          language,
+          confidence: 1,
+          source: 'system',
+          action: { type: 'navigate', target: route.path, label: route.label },
+        };
+      }
+    }
+
+    // 3. Strictly block anything outside M873 system
+    return {
+      content:
+        'I can only open pages and modules inside the M873 system. Try: "open dashboard", "open learn more", "open profile", "open owner login", or an M873 module like "open Mess Meal Manager".',
+      language,
+      confidence: 1,
+      source: 'system',
+    };
   }
 
-  private translateToEnglish(text: string): string {
-    // Reverse translation mapping
-    const translations: { [key: string]: string } = {
-      'হ্যালো': 'hello',
-      'হাই': 'hi',
-      'সুপ্রভাত': 'good morning',
-      'শুভ অপরাহ্ন': 'good afternoon',
-      'শুভ সন্ধ্যা': 'good evening',
-      'ধন্যবাদ': 'thank you',
-      'স্বাগতম': 'welcome',
-      'প্ল্যাটফর্ম': 'platform',
-      'ওয়েবসাইট': 'website',
-      'মালিক': 'owner',
-      'নির্মাতা': 'creator',
-      'বৈশিষ্ট্য': 'features',
-      'এআই': 'AI',
-      'কৃত্রিম বুদ্ধিমত্তা': 'artificial intelligence',
-      'সহজ': 'simple',
-      'সমাধান': 'solutions',
-      'সাহায্য': 'help',
-      'সহায়তা': 'support',
-      'প্রশ্ন': 'questions',
-      'উত্তর': 'answers',
-      'তথ্য': 'information',
-      'সম্পর্কে': 'about',
-      'যোগাযোগ': 'contact',
-      'বিশ্ববিদ্যালয়': 'university',
-      'প্রকৌশল': 'engineering',
-      'বৈদ্যুতিক': 'electrical',
-      'ইলেকট্রনিক': 'electronic',
-      'ঢাকা': 'dhaka',
-      'বাংলাদেশ': 'bangladesh',
-      'আধুনিক': 'modern',
-      'নিরাপদ': 'secure',
-      'ভবিষ্যৎ-উপযোগী': 'future-ready',
-      'শেখা': 'learning',
-      'প্রশিক্ষণ': 'training',
-      'টুলস': 'tools',
-      'ফ্রি': 'free',
-      'অ্যাক্সেস': 'access'
-    };
+  private async trySystemInfoQuery(question: string, language: 'EN' | 'BN'): Promise<AIResponse | null> {
+    const lower = question.toLowerCase().trim();
 
-    let translated = text;
-    for (const [bengali, english] of Object.entries(translations)) {
-      translated = translated.replace(new RegExp(bengali, 'g'), english);
+    // Full system details
+    if (
+      /(system|m873).*(detail|details|info|information|about|ki|kemon|architecture|overview|sob|shob|full|কী|কি|বিস্তারিত|সম্পর্কে)/.test(lower) ||
+      /(full details|system details|system somporke|m873 somporke|m873 ki|ei site ki|website ki|সিস্টেম সম্পর্কে|এম৮৭৩)/.test(lower)
+    ) {
+      if (language === 'BN') {
+        return {
+          content:
+            'M873 হলো Md. Mahfuzul Islam তৈরি একটি স্বয়ংক্রিয় AI প্ল্যাটফর্ম। এতে Home, System Console (ড্যাশবোর্ড), System Specs, Profile এবং Owner Console রয়েছে।',
+          language: 'BN',
+          confidence: 1,
+          source: 'system',
+        };
+      }
+      let moduleListText = '';
+      try {
+        const { data: features } = await fetchFeaturesSafe();
+        if (features && features.length > 0) {
+          moduleListText =
+            ' Registered Modules: ' +
+            features.map((f) => `${f.title} (${f.status || 'upcoming'})`).join(', ') +
+            '.';
+        }
+      } catch {
+        // ignore
+      }
+      return {
+        content: SYSTEM_FULL_OVERVIEW + moduleListText,
+        language: 'EN',
+        confidence: 1,
+        source: 'system',
+      };
     }
-    return translated;
+
+    // Owner / Founder info (English + Avro/Banglish + Bengali)
+    if (/(owner|founder|creator|malik|banai|baniyeche|created|made|mahfuzul|contact|email|phone|number|github|linkedin|মালিক|নির্মাতা|তৈরি|কে)/.test(lower)) {
+      return {
+        content:
+          language === 'BN'
+            ? 'M873 তৈরি করেছেন Md. Mahfuzul Islam। তিনি Northern University Bangladesh-এর EEE বিভাগের স্নাতক এবং ঢাকা, বাংলাদেশ থেকে এটি পরিচালনা করেন।'
+            : 'M873 was created by Md. Mahfuzul Islam (Lead Architect, EEE graduate from Northern University Bangladesh, Dhaka). Contact: mahfuzulislam873@gmail.com | Phone: +8801710400751 | GitHub: github.com/mahfuzul873 | LinkedIn: linkedin.com/in/mahfuzul873.',
+        language,
+        confidence: 1,
+        source: 'system',
+      };
+    }
+
+    // Modules / Features list (English + Avro/Banglish)
+    if (/(module|modules|feature|features|ki ki ace|ki ki ache|koyta|project|projects|app|apps)/.test(lower)) {
+      try {
+        const { data: features } = await fetchFeaturesSafe();
+        if (features && features.length > 0) {
+          const summary = features
+            .map((f, i) => `${i + 1}. ${f.title} [${(f.status || 'upcoming').toUpperCase()}]${f.description ? `: ${f.description}` : ''}`)
+            .join('\n');
+          return {
+            content: `M873 System Modules (${features.length}):\n${summary}`,
+            language: 'EN',
+            confidence: 1,
+            source: 'system',
+          };
+        }
+      } catch {
+        // fallback below
+      }
+    }
+
+    // Specific live module inquiry (e.g. "mess meal manager ki", "autood somporke bolo", "wherenow")
+    try {
+      const { data: features } = await fetchFeaturesSafe();
+      if (features && features.length > 0) {
+        const matched = features.find((f) => lower.includes(f.title.toLowerCase()));
+        if (matched) {
+          return {
+            content: `${matched.title} [${(matched.status || 'upcoming').toUpperCase()}]: ${
+              matched.description || 'Registered M873 system module.'
+            }${matched.link ? ` (Say "open ${matched.title}" to launch it.)` : ''}`,
+            language: 'EN',
+            confidence: 1,
+            source: 'system',
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // Specific internal page inquiry
+    for (const route of INTERNAL_ROUTES) {
+      if (route.keywords.some((kw) => lower.includes(kw)) && /(ki|what|about|somporke|info|detail)/.test(lower)) {
+        return {
+          content: `${route.label}: ${route.description} Say "open ${route.keywords[0]}" to navigate there.`,
+          language: 'EN',
+          confidence: 1,
+          source: 'system',
+        };
+      }
+    }
+
+    // Tech stack / UI / Robot / Sound info
+    if (/(tech|stack|font|ui|design|robot|bot|sound|music|audio|101010|binary)/.test(lower)) {
+      return {
+        content:
+          'M873 UI uses Nothing-OS inspired DotGothic16 & JetBrains Mono typography, a blurred 101010 running binary backdrop, Web Audio synthesized click SFX + ambient music (toggle at bottom-left), and me, the free-roaming M873 MINI_BOT built on React 18, TypeScript, Tailwind CSS, and Supabase.',
+        language: 'EN',
+        confidence: 0.95,
+        source: 'system',
+      };
+    }
+
+    return null;
+  }
+
+  private tryMathEvaluation(question: string): string | null {
+    const cleaned = question
+      .toLowerCase()
+      .replace(/^(what is|calculate|solve|eval|=)\s*/i, '')
+      .replace(/[?]/g, '')
+      .trim();
+
+    if (!/^[0-9+\-*/().\s%^]+$/.test(cleaned) || !/[+\-*/%^]/.test(cleaned)) {
+      return null;
+    }
+
+    try {
+      const expr = cleaned.replace(/\^/g, '**');
+      const result = Function(`"use strict"; return (${expr});`)();
+      if (typeof result === 'number' && Number.isFinite(result)) {
+        return `Result: ${cleaned} = ${result}`;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  private async fetchGeneralAnswer(question: string): Promise<string | null> {
+    const cleanQuery = question
+      .replace(/^(what is|who is|tell me about|explain|define|about|what are)\s+/i, '')
+      .replace(/[?!.]+$/g, '')
+      .trim();
+
+    if (!cleanQuery || cleanQuery.length < 2) return null;
+
+    try {
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanQuery)}&limit=1&namespace=0&format=json&origin=*`;
+      const searchRes = await fetch(searchUrl);
+      if (!searchRes.ok) return null;
+      const searchData = (await searchRes.json()) as [string, string[]];
+      const topTitle = searchData?.[1]?.[0];
+      if (!topTitle) return null;
+
+      const summaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle)}`;
+      const summaryRes = await fetch(summaryUrl);
+      if (!summaryRes.ok) return null;
+      const summaryData = (await summaryRes.json()) as { extract?: string };
+      if (summaryData.extract) {
+        return summaryData.extract;
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 
   public async generateResponse(question: string): Promise<AIResponse> {
-    // Check if question is M873-related
-    if (!this.isM873Related(question)) {
-      const language = this.detectLanguage(question);
-      
-      // Try to provide genuine answers while connecting to M873 naturally
-      const contextualResponse = this.generateContextualResponse(question, language);
-      
-      return {
-        content: contextualResponse,
-        language: language,
-        confidence: 1.0,
-        source: 'dataset'
-      };
-    }
-
-    // Try to find answer in dataset first
-    const datasetAnswer = this.datasetParser.findAnswer(question);
-    
-    if (datasetAnswer) {
-      const language = this.detectLanguage(question);
-      return {
-        content: datasetAnswer,
-        language: language,
-        confidence: 0.9,
-        source: 'dataset'
-      };
-    }
-
-    // If no dataset answer, provide enhanced response based on detected language
     const language = this.detectLanguage(question);
-    let enhancedResponse: string;
 
-    if (language === 'BN') {
-      enhancedResponse = this.generateBengaliResponse(question);
-    } else {
-      enhancedResponse = this.generateEnglishResponse(question);
+    // 1. Strict in-system open/audio commands (supports English & Avro/Banglish)
+    const commandResponse = await this.trySystemCommand(question, language);
+    if (commandResponse) {
+      return commandResponse;
     }
 
+    // 2. Full M873 system knowledge (pages, live modules, owner, UI/tech, Avro/Banglish/Bengali)
+    const systemInfo = await this.trySystemInfoQuery(question, language);
+    if (systemInfo) {
+      return systemInfo;
+    }
+
+    // 3. Quick math calculation
+    const mathAnswer = this.tryMathEvaluation(question);
+    if (mathAnswer) {
+      return {
+        content: mathAnswer,
+        language,
+        confidence: 1.0,
+        source: 'ai',
+      };
+    }
+
+    // 4. Time/date or greetings (English + Avro/Banglish)
+    const lower = question.toLowerCase().trim();
+    if (/^(hi|hello|hey|assalamu|salam|kemon acho|kamon acho|good morning|good afternoon|good evening)\b/.test(lower)) {
+      return {
+        content: language === 'BN'
+          ? 'হ্যালো! আমি M873 রোবট। M873 সিস্টেমের সব তথ্য বা যেকোনো প্রশ্ন করতে পারেন, অথবা "open dashboard" / "dashboard khulo" লিখে সিস্টেম পেজ ওপেন করতে পারেন।'
+          : 'Hello! I am M873 MINI_BOT. Ask me anything about the M873 system or any general topic, or say "open dashboard" / "dashboard khulo" to open system pages & modules.',
+        language,
+        confidence: 1.0,
+        source: 'ai',
+      };
+    }
+
+    if (/\b(time|date|today|somoy|shomoy|ajke)\b/.test(lower)) {
+      const now = new Date();
+      return {
+        content: `Current system time: ${now.toLocaleTimeString()} | Date: ${now.toLocaleDateString()}.`,
+        language,
+        confidence: 1.0,
+        source: 'system',
+      };
+    }
+
+    // 5. M873 Dataset lookup
+    if (this.isM873Related(question)) {
+      const datasetAnswer = this.datasetParser.findAnswer(question);
+      if (datasetAnswer) {
+        return {
+          content: datasetAnswer,
+          language,
+          confidence: 0.9,
+          source: 'dataset',
+        };
+      }
+    }
+
+    // 6. General knowledge lookup (informational only; never opens external sites)
+    const wikiAnswer = await this.fetchGeneralAnswer(question);
+    if (wikiAnswer) {
+      return {
+        content: wikiAnswer,
+        language,
+        confidence: 0.85,
+        source: 'ai',
+      };
+    }
+
+    // 7. Fallback
     return {
-      content: enhancedResponse,
-      language: language,
-      confidence: 0.7,
-      source: 'ai'
+      content: language === 'BN'
+        ? 'আমি M873 সিস্টেমের প্রতিটি পেজ ও মডিউল সম্পর্কে জানি। জিজ্ঞাসা করতে পারেন "system details", "owner ke?", "ki ki module ache?" অথবা "dashboard khulo"।'
+        : 'I know all M873 system pages, modules, and details, and can answer general questions too. Try "system details", "ki ki module ache?", or "dashboard khulo" (strictly inside M873).',
+      language,
+      confidence: 0.5,
+      source: 'ai',
     };
-  }
-
-  private generateBengaliResponse(question: string): string {
-    const questionLower = question.toLowerCase();
-
-    // Define contextual Bengali responses based on question keywords
-    if (questionLower.includes('কি') || questionLower.includes('কী') || questionLower.includes('what')) {
-      return 'M873 একটি আধুনিক AI শেখার প্ল্যাটফর্ম যা Md. Mahfuzul Islam দ্বারা তৈরি। এটি Northern University Bangladesh-এর ইলেকট্রিক্যাল এবং ইলেকট্রনিক ইঞ্জিনিয়ারিং বিভাগের ছাত্র দ্বারা পরিচালিত এবং ব্যবহারকারীদের জন্য সহজ, নিরাপদ এবং ভবিষ্যৎ-উপযোগী AI সমাধান প্রদান করে।';
-    }
-    if (questionLower.includes('কে') || questionLower.includes('who')) {
-      return 'M873 প্ল্যাটফর্মটি তৈরি করেছেন Md. Mahfuzul Islam। তিনি Northern University Bangladesh-এ ইলেকট্রিক্যাল এবং ইলেকট্রনিক ইঞ্জিনিয়ারিং বিভাগে অধ্যয়নরত এবং ঢাকা, বাংলাদেশ থেকে এই প্ল্যাটফর্ম পরিচালনা করেন।';
-    }
-    if (questionLower.includes('কোথায়') || questionLower.includes('where')) {
-      return 'M873 প্ল্যাটফর্মটি ঢাকা, বাংলাদেশ থেকে পরিচালিত হয়। এটি Northern University Bangladesh-এর ছাত্র দ্বারা তৈরি এবং এটি সারা বিশ্বের ব্যবহারকারীদের জন্য উপলব্ধ।';
-    }
-    if (questionLower.includes('কেন') || questionLower.includes('why')) {
-      return 'M873 তৈরির উদ্দেশ্য ছিল সবার জন্য AI প্রযুক্তিকে সহজ এবং ব্যবহারযোগ্য করে তোলা। Md. Mahfuzul Islam বিশ্বাস করেন যে AI শেখা সবার জন্য উন্মুক্ত হওয়া উচিত, তাই তিনি এই সহজ সমাধান প্ল্যাটফর্ম তৈরি করেছেন।';
-    }
-    if (questionLower.includes('কিভাবে') || questionLower.includes('how')) {
-      return 'M873 প্ল্যাটফর্মটি ব্যবহার করা খুবই সহজ। এটি ব্যবহারকারী-বান্ধব ইন্টারফেস প্রদান করে এবং AI শেখার জন্য ধাপে ধাপে গাইডলাইন দেয়। আপনি শুধু প্রশ্ন করুন এবং প্ল্যাটফর্মটি আপনাকে উপযুক্ত তথ্য প্রদান করবে।';
-    }
-    if (questionLower.includes('বৈশিষ্ট্য') || questionLower.includes('features')) {
-      return 'M873-এর প্রধান বৈশিষ্ট্যগুলো হলো: সহজ AI শেখার টুলস, নিরাপদ অ্যাক্সেস, ভবিষ্যৎ-উপযোগী প্রযুক্তি, বিনামূল্যে ব্যবহার, এবং ব্যবহারকারী-বান্ধব ইন্টারফেস। এটি বিশেষভাবে বাংলাদেশের প্রেক্ষাপটে ডিজাইন করা হয়েছে।';
-    }
-
-    // Default contextual responses
-    const responses = [
-      'M873 একটি আধুনিক প্ল্যাটফর্ম যা Md. Mahfuzul Islam দ্বারা তৈরি করা হয়েছে। এটি ব্যবহারকারীদের জন্য নিরাপদ এবং ভবিষ্যৎ-উপযোগী সমাধান প্রদান করে।',
-      'M873 প্ল্যাটফর্মটি Northern University Bangladesh-এ অধ্যয়নরত Md. Mahfuzul Islam দ্বারা নির্মিত। এটি AI শেখা এবং প্রশিক্ষণের জন্য সহজ সমাধান প্রদান করে।',
-      'M873 একটি সহজ AI সমাধান প্ল্যাটফর্ম যা ঢাকা, বাংলাদেশ থেকে পরিচালিত হয়। এটি ব্যবহারকারীদের জন্য আধুনিক বৈশিষ্ট্য এবং নিরাপদ অ্যাক্সেস প্রদান করে।'
-    ];
-    
-    return responses[Math.floor(Math.random() * responses.length)];
-  }
-
-  private generateContextualResponse(question: string, language: 'EN' | 'BN'): string {
-    const questionLower = question.toLowerCase();
-    
-    // Define question categories and their natural M873 connections
-    const weatherQuestions = ['weather', 'temperature', 'rain', 'sunny', 'cloudy', 'hot', 'cold'];
-    const timeQuestions = ['time', 'clock', 'hour', 'minute', 'second', 'date', 'today'];
-    const greetingQuestions = ['hi', 'hello', 'hey', 'good morning', 'good afternoon', 'good evening'];
-    const thanksQuestions = ['thank', 'thanks', 'appreciate'];
-    const helpQuestions = ['help', 'assist', 'support', 'aid'];
-    const generalQuestions = ['how are you', 'how do you do', 'what\'s up', 'wassup'];
-    
-    // Check for weather-related questions
-    if (weatherQuestions.some(keyword => questionLower.includes(keyword))) {
-      return language === 'BN' 
-        ? `আমি একটি এআই সহকারী, তাই আমি আবহাওয়ার তথ্য প্রদান করতে পারি না। তবে আপনি যদি M873 প্ল্যাটফর্মের আবহাওয়া-সম্পর্কিত বৈশিষ্ট্য সম্পর্কে জানতে চান, তাহলে আমি সাহায্য করতে পারি! M873 একটি আধুনিক প্ল্যাটফর্ম যা বিভিন্ন ধরনের তথ্য প্রক্রিয়াকরণে সহায়তা করে।`
-        : `I'm an AI assistant, so I can't provide real-time weather information. However, if you're interested in weather-related features of the M873 platform, I can help with that! M873 is a modern platform that helps with various types of data processing and information management.`;
-    }
-    
-    // Check for time-related questions
-    if (timeQuestions.some(keyword => questionLower.includes(keyword))) {
-      const currentTime = new Date().toLocaleTimeString(language === 'BN' ? 'bn-BD' : 'en-US');
-      return language === 'BN'
-        ? `বর্তমান সময়: ${currentTime}. M873 প্ল্যাটফর্মটি সময় ব্যবস্থাপনা এবং শিডিউলিং বৈশিষ্ট্য প্রদান করে, যা ব্যবহারকারীদের সময় কার্যকরভাবে ব্যবহার করতে সহায়তা করে।`
-        : `Current time: ${currentTime}. The M873 platform offers time management and scheduling features that help users effectively manage their time and tasks.`;
-    }
-    
-    // Check for greeting questions
-    if (greetingQuestions.some(keyword => questionLower.includes(keyword))) {
-      return language === 'BN'
-        ? `হ্যালো! আমি M873 সহকারী, M873 প্ল্যাটফর্মের জন্য আপনার সহায়ক এআই সঙ্গী! M873 সম্পর্কে আপনি কি জানতে চান?`
-        : `Hello! I'm M873 Assistant, your helpful AI companion for M873 platform! What would you like to know about M873?`;
-    }
-    
-    // Check for thanks
-    if (thanksQuestions.some(keyword => questionLower.includes(keyword))) {
-      return language === 'BN'
-        ? `আপনাকে ধন্যবাদ! আমি M873 প্ল্যাটফর্মের জন্য তৈরি এআই সহকারী। M873 সম্পর্কে আপনার আরও কোনো প্রশ্ন আছে কি?`
-        : `Thank you! I'm an AI assistant created for the M873 platform. Do you have any more questions about M873?`;
-    }
-    
-    // Check for help requests
-    if (helpQuestions.some(keyword => questionLower.includes(keyword))) {
-      return language === 'BN'
-        ? `আমি M873 সহকারী, এবং আমি M873 প্ল্যাটফর্ম সম্পর্কিত যেকোনো বিষয়ে সাহায্য করতে প্রস্তুত! আপনি M873 এর বৈশিষ্ট্য, ব্যবহার, বা এর নির্মাতা সম্পর্কে জিজ্ঞাসা করতে পারেন।`
-        : `I'm M873 Assistant, and I'm ready to help with anything related to the M873 platform! You can ask about M873's features, usage, or its creator.`;
-    }
-    
-    // Check for general well-being questions
-    if (generalQuestions.some(keyword => questionLower.includes(keyword))) {
-      return language === 'BN'
-        ? `আমি একটি এআই সহকারী, তাই আমার অনুভূতি নেই, কিন্তু আমি M873 প্ল্যাটফর্মের জন্য সম্পূর্ণরূপে কার্যকর আছি! M873 সম্পর্কে আপনার কি জানতে ইচ্ছা আছে?`
-        : `I'm an AI assistant, so I don't have feelings, but I'm fully functional for the M873 platform! What would you like to know about M873?`;
-    }
-    
-    // For other general questions, provide a genuine response with M873 connection
-    return language === 'BN'
-      ? `আমি M873 প্ল্যাটফর্মের জন্য বিশেষভাবে ডিজাইন করা এআই সহকারী। যদিও আমি সাধারণ প্রশ্নের উত্তর দিতে পারি, আমি M873 সম্পর্কিত বিষয়ে সবচেয়ে ভালো সাহায্য করতে পারি। M873 একটি আধুনিক প্ল্যাটফর্ম যা Md. Mahfuzul Islam দ্বারা তৈরি এবং এটি AI শেখা এবং প্রযুক্তি সমাধান প্রদান করে।`
-      : `I'm an AI assistant specifically designed for the M873 platform. While I can answer general questions, I excel at helping with M873-related topics. M873 is a modern platform created by Md. Mahfuzul Islam that provides AI learning and technology solutions.`;
-  }
-
-  private generateEnglishResponse(question: string): string {
-    const responses = [
-      'M873 is a modern platform created by Md. Mahfuzul Islam, a student of Electrical and Electronic Engineering at Northern University Bangladesh. It provides secure and future-ready solutions for users.',
-      'The M873 platform is built by Md. Mahfuzul Islam from Dhaka, Bangladesh. It offers simple AI learning and training solutions with modern features and secure access.',
-      'M873 is a simple AI solutions platform operated from Dhaka, Bangladesh. It provides modern features and secure access for users interested in AI learning.'
-    ];
-    
-    return responses[Math.floor(Math.random() * responses.length)];
   }
 }
 
-// Factory function to create AI service
 export const createAIService = async (): Promise<AIService | null> => {
   try {
     const { loadDataset } = await import('./datasetParser');
     const datasetParser = await loadDataset();
-    
+
     if (!datasetParser) {
       console.error('Failed to load dataset for AI service');
       return null;
     }
-    
+
     return new AIService(datasetParser);
   } catch (error) {
     console.error('Failed to create AI service:', error);

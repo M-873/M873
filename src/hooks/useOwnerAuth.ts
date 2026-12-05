@@ -9,16 +9,19 @@ export const useOwnerAuth = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Set up auth state listener FIRST
+    let isMounted = true;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        // Defer role check
-        if (session?.user) {
+      (_event, nextSession) => {
+        if (!isMounted) return;
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+
+        if (nextSession?.user) {
           setTimeout(() => {
-            checkOwnerRole(session.user.id, session.user.email);
+            if (isMounted) {
+              checkOwnerRole(nextSession.user.id);
+            }
           }, 0);
         } else {
           setIsOwner(false);
@@ -27,42 +30,33 @@ export const useOwnerAuth = () => {
       }
     );
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        checkOwnerRole(session.user.id, session.user.email);
+    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      if (!isMounted) return;
+      setSession(initialSession);
+      setUser(initialSession?.user ?? null);
+
+      if (initialSession?.user) {
+        checkOwnerRole(initialSession.user.id);
       } else {
+        setIsOwner(false);
         setLoading(false);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const checkOwnerRole = async (userId: string, userEmail?: string) => {
+  const checkOwnerRole = async (userId: string) => {
     try {
-      console.log("Checking owner role for userId:", userId, "email:", userEmail);
-      
-      // Check if user has the allowed email
-      const ALLOWED_EMAIL = "mahfuzulislam873@gmail.com";
-      if (userEmail === ALLOWED_EMAIL) {
-        console.log("User has allowed email, considering as owner");
-        setIsOwner(true);
-        setLoading(false);
-        return;
-      }
-      
       const { data, error } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", userId)
         .eq("role", "owner")
         .maybeSingle();
-
-      console.log("Owner role check result:", { data, error });
 
       if (error) {
         console.error("Error checking owner role:", error);

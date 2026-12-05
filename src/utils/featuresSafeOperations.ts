@@ -1,7 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
+type FeaturePayload = Record<string, unknown>;
+
 // Safe insert function that only includes available columns
-export const safeInsertFeature = async (featureData: any) => {
+export const safeInsertFeature = async (featureData: FeaturePayload) => {
   try {
     // First check what columns are available
     const { data: testData } = await supabase
@@ -18,7 +20,7 @@ export const safeInsertFeature = async (featureData: any) => {
     }
 
     // Filter the data to only include available columns
-    const filteredData: any = {};
+    const filteredData: FeaturePayload = {};
     for (const key of Object.keys(featureData)) {
       if (availableColumns.includes(key)) {
         filteredData[key] = featureData[key];
@@ -40,7 +42,7 @@ export const safeInsertFeature = async (featureData: any) => {
 };
 
 // Safe update function that only includes available columns
-export const safeUpdateFeature = async (id: string, featureData: any) => {
+export const safeUpdateFeature = async (id: string, featureData: FeaturePayload) => {
   try {
     // First check what columns are available
     const { data: testData } = await supabase
@@ -57,7 +59,7 @@ export const safeUpdateFeature = async (id: string, featureData: any) => {
     }
 
     // Filter the data to only include available columns
-    const filteredData: any = {};
+    const filteredData: FeaturePayload = {};
     for (const key of Object.keys(featureData)) {
       if (availableColumns.includes(key)) {
         filteredData[key] = featureData[key];

@@ -30,7 +30,10 @@ const UpcomingFeature = () => {
 
   useEffect(() => {
     const fetchFeature = async () => {
-      if (!id) return;
+      if (!id) {
+        setLoading(false);
+        return;
+      }
       
       const { data, error } = await supabase
         .from("features")
@@ -49,41 +52,41 @@ const UpcomingFeature = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5 flex items-center justify-center">
-        <p className="text-muted-foreground">Loading...</p>
+      <div className="min-h-screen bg-background cyber-grid flex items-center justify-center">
+        <p className="text-sm font-mono tracking-widest uppercase text-primary">LOADING MODULE...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5 flex items-center justify-center p-6">
-      <Card className="max-w-md w-full">
+    <div className="min-h-screen bg-background cyber-grid flex items-center justify-center p-6">
+      <Card className="max-w-md w-full hud-card border-primary/30">
         <CardContent className="p-8 space-y-6">
           <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+            <div className="w-20 h-20 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center">
               <Clock className="w-10 h-10 text-primary" />
             </div>
           </div>
 
           <div className="text-center space-y-2">
-            <div className="inline-block px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium mb-2">
-              {feature?.status || "Upcoming"}
+            <div className="inline-block px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-[11px] font-mono tracking-widest uppercase mb-2">
+              {feature?.status || "UPCOMING"}
             </div>
-            <h1 className="text-2xl font-bold text-primary">
-              {feature?.title || "Upcoming Feature"}
+            <h1 className="text-2xl font-display text-foreground">
+              {feature?.title || "UPCOMING MODULE"}
             </h1>
-            <p className="text-muted-foreground">
-              {feature?.description || "This feature is not available yet. M873 is working on it."}
+            <p className="text-sm text-muted-foreground">
+              {feature?.description || "This module is currently in development under M873 Core."}
             </p>
           </div>
 
           <div className="space-y-3 pt-4">
             <Button
-              className="w-full"
+              className="w-full font-mono text-xs uppercase tracking-widest"
               onClick={() => navigate("/dashboard")}
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              View All Features
+              RETURN // MODULES
             </Button>
           </div>
         </CardContent>

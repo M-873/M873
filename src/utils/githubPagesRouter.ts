@@ -26,7 +26,9 @@ export const setupGitHubPagesRouter = () => {
         .join('&');
       
       // Update the browser history without reloading the page
-      const newUrl = l.pathname + originalPath + l.hash;
+      const basePath = l.pathname.replace(/\/$/, '');
+      const cleanPath = originalPath.replace(/^\//, '');
+      const newUrl = `${basePath}/${cleanPath}${l.hash}`;
       window.history.replaceState(null, '', newUrl);
     }
   }

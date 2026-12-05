@@ -13,6 +13,8 @@ import LearnMore from "./pages/LearnMore";
 import OwnerDashboard from "./pages/OwnerDashboard";
 import NotFound from "./pages/NotFound";
 import FloatingParticles from "./components/FloatingParticles";
+import BinaryBackdrop from "./components/BinaryBackdrop";
+import AudioController from "./components/AudioController";
 import Auth from "./pages/Auth";
 import LogoColorDemo from "./components/LogoColorDemo";
 
@@ -22,7 +24,9 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
+      <BinaryBackdrop />
       <FloatingParticles />
+      <AudioController />
       <Toaster />
       <Sonner />
       <BrowserRouter basename={basename}>

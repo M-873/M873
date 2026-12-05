@@ -14,10 +14,8 @@ const OwnerAuth = () => {
   const navigate = useNavigate();
   const { isOwner, loading } = useOwnerAuth();
   const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState("mahfuzulislam873@gmail.com");
-  const [password, setPassword] = useState("mahfugul873");
-  const ALLOWED_EMAIL = "mahfuzulislam873@gmail.com";
-  const ALLOWED_PASSWORD = "mahfugul873";
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
     if (!loading && isOwner) {
@@ -30,38 +28,51 @@ const OwnerAuth = () => {
     setIsLoading(true);
 
     try {
-      if (email !== ALLOWED_EMAIL || password !== ALLOWED_PASSWORD) {
-        toast.error("Invalid credentials");
-        return;
-      }
-
-      // Simple authentication - no OTP required
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
       if (error) throw error;
 
+      const userId = data.user?.id;
+      if (!userId) {
+        throw new Error("No authenticated user returned");
+      }
+
+      const { data: roleData, error: roleError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .eq("role", "owner")
+        .maybeSingle();
+
+      if (roleError || !roleData) {
+        await supabase.auth.signOut();
+        toast.error("Access denied: owner role required");
+        return;
+      }
+
       toast.success("Sign in successful!");
-      navigate("/owner-dashboard");
+      navigate("/owner/dashboard");
     } catch (error) {
-      toast.error("Authentication failed");
+      const message = error instanceof Error ? error.message : "Authentication failed";
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background cyber-grid flex items-center justify-center p-6">
       <div className="w-full max-w-md space-y-6">
         <Button
           variant="ghost"
           onClick={() => navigate("/")}
-          className="mb-4"
+          className="mb-4 font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Home
+          Return // Home
         </Button>
 
         <div className="text-center space-y-2">
@@ -70,14 +81,14 @@ const OwnerAuth = () => {
           </div>
           <div className="flex items-center justify-center gap-2">
             <Shield className="w-5 h-5 text-primary" />
-            <h1 className="text-3xl font-bold text-primary">Owner Access</h1>
+            <h1 className="text-2xl font-display font-bold tracking-wider text-foreground">OWNER <span className="text-primary">ACCESS</span></h1>
           </div>
-          <p className="text-muted-foreground">Sign in to manage M873</p>
+          <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">AUTHENTICATE TO ENTER M873 COMMAND</p>
         </div>
 
-        <Card className="border-primary/20">
+        <Card className="hud-card border-primary/30">
           <CardHeader>
-            <CardTitle className="text-center text-lg">Owner Login</CardTitle>
+            <CardTitle className="text-center text-sm font-mono tracking-widest uppercase text-primary">OPERATOR CREDENTIALS</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSignIn} className="space-y-4">
@@ -89,8 +100,7 @@ const OwnerAuth = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  disabled
-                  className="bg-muted cursor-not-allowed"
+                  placeholder="Enter owner email"
                 />
               </div>
               <div className="space-y-2">
@@ -101,12 +111,11 @@ const OwnerAuth = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  disabled
-                  className="bg-muted cursor-not-allowed"
+                  placeholder="Enter password"
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Signing in..." : "Sign In"}
+              <Button type="submit" className="w-full font-mono text-xs uppercase tracking-widest shadow-[0_0_20px_hsl(188_95%_50%/0.25)]" disabled={isLoading}>
+                {isLoading ? "VERIFYING..." : "INITIALIZE SESSION"}
               </Button>
             </form>
           </CardContent>

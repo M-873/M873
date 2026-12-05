@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
@@ -43,35 +42,35 @@ const Dashboard = () => {
   }, []);
   if (loading) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-gradient-to-br from-background via-background to-accent/5">
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-background cyber-grid">
         <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-        <p className="mt-4 text-lg font-semibold text-primary tracking-wide">Loading...</p>
+        <p className="mt-4 text-sm font-mono tracking-widest uppercase text-primary">LOADING MODULES...</p>
       </div>
     );
   }
 
   return <SidebarProvider>
-    <div className="min-h-screen flex w-full bg-gradient-to-br from-background via-background to-accent/5">
+    <div className="min-h-screen flex w-full bg-background cyber-grid">
       {/* Sidebar */}
-      <Sidebar className="border-r border-white/10 bg-gradient-to-b from-navDark to-navBlue">
-        <div className="p-4 border-b border-white/10 bg-secondary-foreground">
-          <div className="flex items-center gap-3 bg-secondary-foreground text-secondary-foreground">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="hover:bg-white/10 h-8 w-8">
-              <ArrowLeft className="w-4 h-4 text-white" />
+      <Sidebar className="border-r border-primary/20 bg-sidebar">
+        <div className="p-4 border-b border-primary/20 bg-background/80">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="hover:bg-primary/10 h-8 w-8 text-foreground">
+              <ArrowLeft className="w-4 h-4" />
             </Button>
             <Logo className="w-8 h-8" />
-            <span className="text-lg font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent bg-secondary-foreground">M873</span>
+            <span className="text-lg font-display tracking-widest text-foreground">M<span className="text-primary">873</span></span>
           </div>
         </div>
 
-        <SidebarContent className="bg-secondary-foreground">
+        <SidebarContent className="bg-sidebar">
           <SidebarGroup>
-            <SidebarGroupLabel className="text-white/70 text-sm">Features</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-primary/80 font-mono text-xs tracking-widest uppercase">MODULES</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="border-primary">
                 {features.map(feature => <SidebarMenuItem key={feature.id}>
                   <SidebarMenuButton asChild>
-                    <NavLink to={`/upcoming/${feature.id}`} className="text-white/80 hover:text-white hover:bg-white/10 text-base" activeClassName="bg-white/20 text-white">
+                    <NavLink to={`/upcoming/${feature.id}`} className="text-muted-foreground hover:text-foreground hover:bg-primary/10 text-sm font-mono" activeClassName="bg-primary/15 text-primary">
                       <span>{feature.title}</span>
                     </NavLink>
                   </SidebarMenuButton>
@@ -85,56 +84,62 @@ const Dashboard = () => {
       {/* Main Content */}
       <div className="flex-1 flex flex-col">
         {/* Top Bar */}
-        <header className="border-b border-white/10 bg-gradient-to-r from-navDark to-navBlue backdrop-blur-sm">
+        <header className="border-b border-primary/20 bg-background/85 backdrop-blur-md">
           <div className="flex items-center justify-between px-6 py-4">
             <div className="flex items-center gap-4">
-              <SidebarTrigger className="text-white hover:bg-white/10" />
+              <SidebarTrigger className="text-foreground hover:bg-primary/10" />
+              <span className="text-xs font-mono tracking-widest uppercase text-muted-foreground">M873 // SYSTEM CONSOLE</span>
             </div>
+            <span className="text-[11px] font-mono text-emerald-400">● NODES_READY</span>
           </div>
         </header>
 
         <main className="flex-1 p-6">
           <div className="max-w-6xl mx-auto space-y-6">
             <div>
-              <h2 className="text-3xl font-bold text-primary mb-2">Welcome back!</h2>
-              <p className="text-muted-foreground">
-                Explore upcoming features and stay tuned for updates.
+              <h2 className="text-3xl font-display text-foreground mb-2">SYSTEM <span className="text-primary">MODULES</span></h2>
+              <p className="text-sm font-mono text-muted-foreground">
+                SELECT AN ACTIVE MODULE OR MONITOR UPCOMING DEPLOYMENTS.
               </p>
             </div>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {features.map(feature => {
+              {features.map((feature, index) => {
                 const isActive = feature.status?.toLowerCase() === 'active';
 
                 return (
-                  <Card key={feature.id} className={`border-border/50 hover:border-primary/50 transition-all duration-300 hover:shadow-lg ${!isActive ? 'opacity-90' : ''}`}>
+                  <Card
+                    key={feature.id}
+                    className={`hud-card hud-card-hover animate-hud-enter ${!isActive ? 'opacity-90' : ''}`}
+                    style={{ animationDelay: `${index * 90}ms` }}
+                  >
                     <CardContent className="p-6 space-y-4">
                       <div className="space-y-2">
-                        <div className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${isActive
-                            ? "bg-green-100 text-green-700 border border-green-200"
-                            : "bg-primary/10 text-primary"
+                        <div className={`inline-block px-3 py-1 rounded-full text-[11px] font-mono tracking-widest uppercase ${isActive
+                            ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                            : "bg-primary/10 text-primary border border-primary/30"
                           }`}>
-                          {isActive ? "Active" : "Upcoming"}
+                          {isActive ? "● ACTIVE" : "◌ UPCOMING"}
                         </div>
-                        <h3 className="text-lg font-semibold text-foreground">
+                        <h3 className="text-lg font-display text-foreground">
                           {feature.title}
                         </h3>
                         <p className="text-sm text-muted-foreground line-clamp-3">
-                          {feature.description || "This feature will be added soon."}
+                          {feature.description || "Module initialization pending."}
                         </p>
                       </div>
                       <Button
                         variant={isActive ? "default" : "outline"}
-                        className="w-full group"
+                        className="w-full font-mono text-xs tracking-widest uppercase"
                         onClick={() => {
-                          if (feature.link) {
+                          if (feature.link && /^https?:\/\//i.test(feature.link)) {
                             window.open(feature.link, '_blank', 'noopener,noreferrer');
                           } else {
                             navigate(`/upcoming/${feature.id}`);
                           }
                         }}
                       >
-                        Try Now
+                        {isActive ? "LAUNCH MODULE" : "VIEW SPECS"}
                       </Button>
                     </CardContent>
                   </Card>
